@@ -12,15 +12,26 @@ const startServer = async () => {
     await prisma.$connect();
     console.log('✓ Database connected');
 
-    // Start HTTP server
+    // Create HTTP server
     const server = app.listen(env.PORT, () => {
-      console.log(`✓ Server running on http://localhost:${env.PORT}`);
-      console.log(`✓ WebSocket available at ws://localhost:${env.PORT}/ws`);
-      console.log(`✓ Environment: ${env.NODE_ENV}`);
+      // Success message moved after WebSocket init
     });
 
     // Initialize WebSocket server on the HTTP server
-    initializeWebSocketServer(server);
+    // Must happen before we declare startup successful
+    try {
+      initializeWebSocketServer(server);
+    } catch (wsError) {
+      console.error('Failed to initialize WebSocket server:', wsError);
+      server.close();
+      await prisma.$disconnect();
+      process.exit(1);
+    }
+
+    // Print success messages only after everything is ready
+    console.log(`✓ Server running on http://localhost:${env.PORT}`);
+    console.log(`✓ WebSocket available at ws://localhost:${env.PORT}/ws`);
+    console.log(`✓ Environment: ${env.NODE_ENV}`);
 
     // Graceful shutdown
     const shutdown = async () => {

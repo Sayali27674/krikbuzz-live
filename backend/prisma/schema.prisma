@@ -125,28 +125,26 @@ model Ball {
   @@index([seq])
 }
 
-// Prediction model
+// Prediction model for fan over predictions (Phase 4)
 model Prediction {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  matchId    String
-  match      Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  prediction String   // User's prediction text
-  confidence Int      @default(50) // 0-100
-  result     PredictionResult? // null until match completes
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matchId         String
+  match           Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  inningsNumber   Int
+  overNumber      Int
+  bucket          String   // "0-5", "6-10", "11+"
+  actualBucket    String?  // Set after settlement
+  points          Int      @default(0)
+  status          String   @default("PENDING") // PENDING, LOCKED, SETTLED
+  submittedAt     DateTime @default(now())
+  settledAt       DateTime?
   
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([userId, matchId])
-  @@index([userId])
-  @@index([matchId])
-}
-
-enum PredictionResult {
-  CORRECT
-  INCORRECT
+  @@unique([userId, matchId, inningsNumber, overNumber])
+  @@index([matchId, inningsNumber, overNumber])
+  @@index([userId, matchId])
+  @@index([status])
 }
 
 // Chat message model
@@ -207,3 +205,5 @@ enum EventType {
   TIMEOUT
   REVIEW
 }
+
+

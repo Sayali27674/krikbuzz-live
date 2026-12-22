@@ -9,15 +9,25 @@ import { RecentBalls } from '../components/match/RecentBalls';
 import { InningsSummary } from '../components/match/InningsSummary';
 import { ConnectionStatus } from '../components/match/ConnectionStatus';
 import { LiveIndicator } from '../components/match/LiveIndicator';
+import { PredictionPanel } from '../components/predictions/PredictionPanel';
+import { LeaderboardTable } from '../components/predictions/LeaderboardTable';
+import { PredictionStats } from '../components/predictions/PredictionStats';
+import { usePredictions } from '../hooks/usePredictions';
+import { useAuth } from '../hooks/useAuth';
 
 export const MatchDetailsPage = () => {
   const { id } = useParams();
+  const { user } = useAuth();
   const [match, setMatch] = useState(null);
   const [balls, setBalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastSeq, setLastSeq] = useState(0);
   const [connectionState, setConnectionState] = useState('disconnected');
+  const [leaderboard, setLeaderboard] = useState(null);
+  const [predictionStats, setPredictionStats] = useState(null);
+
+  const { getMatchLeaderboard } = usePredictions(id);
 
   // Fetch initial match details
   useEffect(() => {
@@ -56,13 +66,30 @@ export const MatchDetailsPage = () => {
     fetchInitialBalls();
   }, [id]);
 
+  // Fetch leaderboard
+  useEffect(() => {
+    const fetchLeaderboard = async () => {
+      try {
+        const result = await getMatchLeaderboard(10, 0);
+        setLeaderboard(result);
+      } catch (err) {
+        console.error('Failed to load leaderboard:', err);
+      }
+    };
+
+    if (id) {
+      fetchLeaderboard();
+      const interval = setInterval(fetchLeaderboard, 10000); // Refresh every 10 seconds
+      return () => clearInterval(interval);
+    }
+  }, [id, getMatchLeaderboard]);
+
   // Set up WebSocket connection
   useEffect(() => {
     if (!id) return;
 
     const handleBall = (message) => {
       setBalls((prev) => {
-        // Avoid duplicates using seq
         const exists = prev.some((b) => b.seq === message.seq);
         if (exists) {
           return prev;
@@ -71,7 +98,7 @@ export const MatchDetailsPage = () => {
       });
       setLastSeq(message.seq);
 
-      // Refresh match data to get updated score
+      // Refresh match data
       api
         .get(`/matches/${id}`)
         .then((res) => setMatch(res.data.data))
@@ -90,12 +117,10 @@ export const MatchDetailsPage = () => {
     websocketService.on('state_changed', handleStateChange);
     websocketService.on('error', handleError);
 
-    // Connect to WebSocket
     websocketService.connect(id, lastSeq);
 
     setConnectionState(websocketService.getConnectionState());
 
-    // Cleanup on unmount
     return () => {
       websocketService.disconnect();
     };
@@ -126,11 +151,14 @@ export const MatchDetailsPage = () => {
 
   const currentScore = match?.currentScore;
   const isLive = connectionState === 'connected' && match?.status === 'LIVE';
+  const legalBalls = match?.innings[match.currentInnings - 1]?.overs ? 
+    Math.floor(parseFloat(match.innings[match.currentInnings - 1].overs) * 10) + 
+    Math.round((parseFloat(match.innings[match.currentInnings - 1].overs) % 1) * 10) : 0;
 
   return (
     <div className="bg-dark-900 min-h-screen py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header with connection status */}
+        {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex-1">{match && <MatchHeader match={match} />}</div>
           <div className="flex items-center gap-4">
@@ -140,26 +168,51 @@ export const MatchDetailsPage = () => {
         </div>
 
         {/* Main Content */}
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Left Column - Scoreboard */}
+        <div className="grid lg:grid-cols-4 gap-6">
+          {/* Left Column - Scoreboard and Deliveries */}
           <div className="lg:col-span-2">
             {match && <LiveScoreboard match={match} currentScore={currentScore} />}
-
-            {/* Recent Deliveries */}
             <RecentBalls balls={balls} />
           </div>
 
-          {/* Right Column - Summary */}
-          <div>
+          {/* Middle Column - Innings and Predictions */}
+          <div className="lg:col-span-1">
             {match && <InningsSummary innings={match.innings} />}
 
-            {/* Live Update Info */}
+            {/* Prediction Panel */}
+            {user && match && (
+              <div className="mt-6">
+                <PredictionPanel
+                  matchId={id}
+                  inningsNumber={match.currentInnings}
+                  currentOvers={legalBalls}
+                  isLocked={connectionState !== 'connected' || match.status !== 'LIVE'}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Right Column - Leaderboard */}
+          <div className="lg:col-span-1">
+            <div className="bg-dark-800 border border-dark-700 rounded-lg p-6">
+              <h3 className="text-dark-100 font-semibold mb-4">Leaderboard</h3>
+              {leaderboard ? (
+                <LeaderboardTable
+                  leaderboard={leaderboard.leaderboard}
+                  currentUserId={user?.id}
+                />
+              ) : (
+                <p className="text-dark-400 text-sm">Loading leaderboard...</p>
+              )}
+            </div>
+
+            {/* Connection Status */}
             <div className="bg-dark-800 border border-dark-700 rounded-lg p-4 mt-6">
               <div className="flex items-center gap-2">
                 {connectionState === 'connected' ? (
                   <>
                     <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                    <span className="text-dark-300 text-sm">Real-time WebSocket updates</span>
+                    <span className="text-dark-300 text-sm">Live updates</span>
                   </>
                 ) : connectionState === 'reconnecting' ? (
                   <>
@@ -169,7 +222,7 @@ export const MatchDetailsPage = () => {
                 ) : (
                   <>
                     <div className="w-2 h-2 bg-dark-500 rounded-full"></div>
-                    <span className="text-dark-400 text-sm">Connection offline</span>
+                    <span className="text-dark-400 text-sm">Offline</span>
                   </>
                 )}
               </div>

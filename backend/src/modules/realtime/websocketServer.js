@@ -3,7 +3,7 @@
  * Real-time match updates using WebSocket
  */
 
-import WebSocket from 'ws';
+import { WebSocketServer } from 'ws';
 import { connectionManager } from './connectionManager.js';
 import { replayService } from './replayService.js';
 import { matchBroadcaster } from './matchBroadcaster.js';
@@ -12,7 +12,7 @@ import { WebSocketAuth } from './websocketAuth.js';
 
 export class WebSocketServerManager {
   constructor(httpServer) {
-    this.wss = new WebSocket.Server({ noServer: true });
+    this.wss = new WebSocketServer({ noServer: true });
     this.httpServer = httpServer;
     this.replayInProgress = new Map(); // matchId -> Set<clientId> for in-progress replays
   }

@@ -8,6 +8,7 @@ import env from './config/env.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import matchRoutes from './routes/matchRoutes.js';
+import predictionRoutes from './routes/predictionRoutes.js';
 
 const app = express();
 
@@ -33,6 +34,8 @@ app.use(limiter);
 app.use('/api', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
+app.use('/api/matches', predictionRoutes);
+app.use('/api/leaderboard', predictionRoutes);
 
 // 404 handler
 app.use((req, res) => {

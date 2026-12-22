@@ -39,6 +39,12 @@ export const Navbar = () => {
             {isAuthenticated ? (
               <>
                 <Link
+                  to="/leaderboard"
+                  className="text-dark-100 hover:text-cricket-blue transition"
+                >
+                  Leaderboard
+                </Link>
+                <Link
                   to="/dashboard"
                   className="text-dark-100 hover:text-cricket-blue transition"
                 >
