@@ -5,6 +5,7 @@
 
 import { ScoringEngine } from './scoringEngine.js';
 import { PrismaClient } from '@prisma/client';
+import { getWebSocketServer } from '../realtime/index.js';
 
 const prisma = new PrismaClient();
 
@@ -134,11 +135,211 @@ export const scoringService = {
       return newBall;
     });
 
+    // Broadcast ball to WebSocket clients
+    // This happens AFTER the database transaction commits
+    try {
+      const wsServer = getWebSocketServer();
+      if (wsServer) {
+        wsServer.broadcastBall(matchId, ball);
+      }
+    } catch (error) {
+      console.error('Error broadcasting ball:', error.message);
+      // Don't fail the delivery if WebSocket broadcast fails
+    }
+
     return {
       ball,
       inningsState: updatedState,
     };
   },
+
+  /**
+   * Get all deliveries for a match after a sequence number
+   * @param {string} matchId - Match ID
+   * @param {number} since - Return balls after this sequence number
+   * @returns {Array} Array of balls
+   */
+  async getBallsSince(matchId, since = 0) {
+    // Validate match exists
+    await prisma.match.findUniqueOrThrow({
+      where: { id: matchId },
+    });
+
+    return prisma.ball.findMany({
+      where: {
+        matchId,
+        seq: { gt: since },
+      },
+      orderBy: { seq: 'asc' },
+      select: {
+        seq: true,
+        overNumber: true,
+        ballInOver: true,
+        batter: true,
+        bowler: true,
+        batterRuns: true,
+        extraRuns: true,
+        totalRuns: true,
+        extraType: true,
+        isLegal: true,
+        isWicket: true,
+        wicketType: true,
+        dismissedPlayer: true,
+        commentary: true,
+        createdAt: true,
+      },
+    });
+  },
+
+  /**
+   * Get scorecard for a match
+   * @param {string} matchId - Match ID
+   * @returns {Object} Scorecard data
+   */
+  async getScorecard(matchId) {
+    const match = await prisma.match.findUnique({
+      where: { id: matchId },
+      include: {
+        innings: {
+          orderBy: { inningsNumber: 'asc' },
+          include: {
+            balls: {
+              orderBy: { seq: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!match) {
+      throw new Error(`Match ${matchId} not found`);
+    }
+
+    // Calculate scorecard data
+    const scorecard = {
+      match: {
+        id: match.id,
+        title: match.title,
+        teamA: match.teamA,
+        teamB: match.teamB,
+        venue: match.venue,
+        status: match.status,
+      },
+      innings: match.innings.map((inn) => {
+        const extrasBreakdown = {
+          wides: 0,
+          noBalls: 0,
+          byes: 0,
+          legByes: 0,
+        };
+
+        let topBatters = {};
+        let topBowlers = {};
+
+        inn.balls.forEach((ball) => {
+          if (ball.extraType === 'WIDE') extrasBreakdown.wides += ball.extraRuns;
+          if (ball.extraType === 'NO_BALL') extrasBreakdown.noBalls += ball.extraRuns;
+          if (ball.extraType === 'BYE') extrasBreakdown.byes += ball.extraRuns;
+          if (ball.extraType === 'LEG_BYE') extrasBreakdown.legByes += ball.extraRuns;
+
+          // Track batters
+          if (!topBatters[ball.batter]) {
+            topBatters[ball.batter] = { runs: 0, balls: 0, dismissal: null };
+          }
+          topBatters[ball.batter].runs += ball.batterRuns;
+          if (ball.isLegal) topBatters[ball.batter].balls += 1;
+          if (ball.isWicket && ball.dismissedPlayer === ball.batter) {
+            topBatters[ball.batter].dismissal = ball.wicketType;
+          }
+
+          // Track bowlers
+          if (!topBowlers[ball.bowler]) {
+            topBowlers[ball.bowler] = { runs: 0, balls: 0, wickets: 0 };
+          }
+          if (ball.isLegal) topBowlers[ball.bowler].balls += 1;
+          topBowlers[ball.bowler].runs += ball.extraRuns;
+          if (ball.isWicket) topBowlers[ball.bowler].wickets += 1;
+        });
+
+        return {
+          inningsNumber: inn.inningsNumber,
+          battingTeam: inn.battingTeam,
+          totalRuns: inn.totalRuns,
+          wickets: inn.wickets,
+          overs: ScoringEngine.calculateOvers(inn.legalBalls),
+          runRate: ScoringEngine.calculateRunRate(inn.totalRuns, inn.legalBalls),
+          extrasBreakdown,
+          topBatters: Object.entries(topBatters).map(([name, stats]) => ({
+            name,
+            ...stats,
+            strikeRate: stats.balls > 0 ? parseFloat((stats.runs / stats.balls * 100).toFixed(2)) : 0,
+          })),
+          topBowlers: Object.entries(topBowlers).map(([name, stats]) => ({
+            name,
+            ...stats,
+            economy: stats.balls > 0 ? parseFloat((stats.runs / (stats.balls / 6)).toFixed(2)) : 0,
+          })),
+        };
+      }),
+    };
+
+    return scorecard;
+  },
+
+  /**
+   * Get match with current score
+   * @param {string} matchId - Match ID
+   * @returns {Object} Match with score
+   */
+  async getMatchWithScore(matchId) {
+    const match = await prisma.match.findUnique({
+      where: { id: matchId },
+      include: {
+        innings: {
+          orderBy: { inningsNumber: 'asc' },
+          include: {
+            balls: {
+              take: -1, // Last ball only for status
+            },
+          },
+        },
+      },
+    });
+
+    if (!match) {
+      throw new Error(`Match ${matchId} not found`);
+    }
+
+    const currentInnings = match.innings.find((i) => i.inningsNumber === match.currentInnings);
+
+    return {
+      id: match.id,
+      title: match.title,
+      teamA: match.teamA,
+      teamB: match.teamB,
+      venue: match.venue,
+      matchType: match.matchType,
+      status: match.status,
+      currentInnings: match.currentInnings,
+      innings: match.innings.map((inn) => ({
+        inningsNumber: inn.inningsNumber,
+        battingTeam: inn.battingTeam,
+        totalRuns: inn.totalRuns,
+        wickets: inn.wickets,
+        overs: ScoringEngine.calculateOvers(inn.legalBalls),
+        runRate: ScoringEngine.calculateRunRate(inn.totalRuns, inn.legalBalls),
+      })),
+      currentScore: currentInnings
+        ? {
+            runs: currentInnings.totalRuns,
+            wickets: currentInnings.wickets,
+            overs: ScoringEngine.calculateOvers(currentInnings.legalBalls),
+            runRate: ScoringEngine.calculateRunRate(currentInnings.totalRuns, currentInnings.legalBalls),
+          }
+        : null,
+    };
+  },
+};
 
   /**
    * Get all deliveries for a match after a sequence number
