@@ -9,6 +9,7 @@ import { RecentBalls } from '../components/match/RecentBalls';
 import { InningsSummary } from '../components/match/InningsSummary';
 import { ConnectionStatus } from '../components/match/ConnectionStatus';
 import { LiveIndicator } from '../components/match/LiveIndicator';
+import { ChatPanel } from '../components/chat/ChatPanel';
 import { PredictionPanel } from '../components/predictions/PredictionPanel';
 import { LeaderboardTable } from '../components/predictions/LeaderboardTable';
 import { PredictionStats } from '../components/predictions/PredictionStats';
@@ -168,20 +169,20 @@ export const MatchDetailsPage = () => {
         </div>
 
         {/* Main Content */}
-        <div className="grid lg:grid-cols-4 gap-6">
+        <div className="grid lg:grid-cols-5 gap-6">
           {/* Left Column - Scoreboard and Deliveries */}
           <div className="lg:col-span-2">
             {match && <LiveScoreboard match={match} currentScore={currentScore} />}
             <RecentBalls balls={balls} />
           </div>
 
-          {/* Middle Column - Innings and Predictions */}
-          <div className="lg:col-span-1">
+          {/* Middle Column - Innings, Predictions, and Chat */}
+          <div className="lg:col-span-2 flex flex-col gap-6">
             {match && <InningsSummary innings={match.innings} />}
 
             {/* Prediction Panel */}
             {user && match && (
-              <div className="mt-6">
+              <div>
                 <PredictionPanel
                   matchId={id}
                   inningsNumber={match.currentInnings}
@@ -190,6 +191,11 @@ export const MatchDetailsPage = () => {
                 />
               </div>
             )}
+
+            {/* Chat Panel */}
+            <div className="flex-1 min-h-96">
+              <ChatPanel matchId={id} />
+            </div>
           </div>
 
           {/* Right Column - Leaderboard */}

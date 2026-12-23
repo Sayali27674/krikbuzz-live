@@ -23,12 +23,20 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Handle different error statuses
     if (error.response?.status === 401) {
       // Clear auth on unauthorized
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';
     }
+    
+    // For HTTP 429, include retry-after header info
+    if (error.response?.status === 429) {
+      const retryAfter = error.response?.headers?.['retry-after'];
+      console.warn(`Rate limited (429). Retry-After: ${retryAfter}s`);
+    }
+    
     return Promise.reject(error);
   }
 );

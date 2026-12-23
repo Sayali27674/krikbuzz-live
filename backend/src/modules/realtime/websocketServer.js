@@ -269,6 +269,28 @@ export class WebSocketServerManager {
   }
 
   /**
+   * Broadcast a new chat message to all subscribers of a match
+   * Called from chat service after moderation approval and persistence
+   */
+  broadcastChatMessage(matchId, message) {
+    const chatMessage = {
+      type: 'chat_message',
+      matchId,
+      data: {
+        id: message.id,
+        userId: message.userId,
+        text: message.text,
+        status: message.status,
+        createdAt: message.createdAt,
+      },
+    };
+
+    const result = connectionManager.broadcastToMatch(matchId, chatMessage);
+    console.log(`Broadcasted chat message id=${message.id} to match ${matchId}: ${result.successCount} clients`);
+    return result;
+  }
+
+  /**
    * Close all connections (for graceful shutdown)
    */
   closeAll() {

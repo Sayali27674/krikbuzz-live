@@ -19,6 +19,38 @@ class WebSocketService {
   }
 
   /**
+   * Construct WebSocket URL from API base URL
+   * Derives the WebSocket endpoint from VITE_API_BASE_URL to ensure correct backend host/port
+   */
+  constructWebSocketUrl(matchId, since) {
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+    
+    try {
+      // Parse the API base URL to extract protocol and host
+      const url = new URL(apiBaseUrl);
+      
+      // Determine WebSocket protocol based on HTTP protocol
+      const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      
+      // Extract host (hostname:port)
+      const wsHost = url.host;
+      
+      // Construct WebSocket URL to the backend server's /ws endpoint
+      const wsUrl = `${wsProtocol}//${wsHost}/ws?matchId=${matchId}&since=${since}`;
+      
+      console.log(`WebSocket URL: ${wsUrl}`);
+      return wsUrl;
+    } catch (error) {
+      console.error('Failed to parse VITE_API_BASE_URL:', apiBaseUrl, error);
+      // Fallback: use localhost:5000 as default
+      const protocol = 'ws:';
+      const fallbackUrl = `${protocol}//localhost:5000/ws?matchId=${matchId}&since=${since}`;
+      console.warn(`Using fallback WebSocket URL: ${fallbackUrl}`);
+      return fallbackUrl;
+    }
+  }
+
+  /**
    * Connect to WebSocket
    */
   connect(matchId, since = 0) {
@@ -31,10 +63,8 @@ class WebSocketService {
     this.lastSeq = since;
     this.setConnectionState('connecting');
 
-    // Determine protocol based on current location
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const url = `${protocol}//${host}/ws?matchId=${matchId}&since=${since}`;
+    // Construct WebSocket URL from backend API base URL
+    const url = this.constructWebSocketUrl(matchId, since);
 
     try {
       this.ws = new WebSocket(url);
@@ -94,6 +124,11 @@ class WebSocketService {
         } else {
           this.emit('ball', message);
         }
+        break;
+
+      case 'chat_message':
+        // Chat messages are always live (not part of replay)
+        this.emit('chat_message', message);
         break;
 
       case 'replay_complete':

@@ -1,43 +1,65 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Play, Loader } from 'lucide-react';
+import { Play, Loader, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 
 export const MatchesPage = () => {
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [rateLimitError, setRateLimitError] = useState(null);
 
   useEffect(() => {
     const fetchMatches = async () => {
       try {
         setLoading(true);
+        setError(null);
+        setRateLimitError(null);
+        
         const response = await api.get('/matches');
         setMatches(response.data.data);
-        setError(null);
       } catch (err) {
-        setError('Failed to load matches');
-        console.error(err);
+        if (err.response?.status === 429) {
+          // Handle rate limit separately
+          const retryAfter = err.response?.headers?.['retry-after'] || '60';
+          setRateLimitError(`Too many requests. Please try again in ${retryAfter} seconds.`);
+        } else if (err.response?.status) {
+          setError(`Error loading matches: ${err.response.status} ${err.response.statusText}`);
+        } else {
+          setError('Failed to load matches');
+        }
+        console.error('Error fetching matches:', err);
       } finally {
         setLoading(false);
       }
     };
 
+    // Fetch matches only on component mount
     fetchMatches();
 
-    // Poll for updates every 5 seconds
-    const interval = setInterval(fetchMatches, 5000);
-    return () => clearInterval(interval);
+    // Do NOT poll by default - use WebSocket updates (Phase 3)
+    // If polling is essential, use a much longer interval (e.g., 30 seconds)
+    // and only for non-realtime data
   }, []);
 
   const initializeDemo = async () => {
     try {
+      setError(null);
+      setRateLimitError(null);
+      
       await api.post('/matches/demo/initialize');
-      // Refresh matches
+      
+      // Refresh matches list after demo creation
       const response = await api.get('/matches');
       setMatches(response.data.data);
     } catch (err) {
-      console.error('Failed to initialize demo:', err);
+      if (err.response?.status === 429) {
+        const retryAfter = err.response?.headers?.['retry-after'] || '60';
+        setRateLimitError(`Too many requests. Please try again in ${retryAfter} seconds.`);
+      } else {
+        setError('Failed to initialize demo match');
+      }
+      console.error('Error initializing demo:', err);
     }
   };
 
@@ -60,16 +82,29 @@ export const MatchesPage = () => {
           <h1 className="text-4xl font-bold text-dark-100 mb-4">Live Matches</h1>
           <button
             onClick={initializeDemo}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-cricket-blue text-white rounded-lg hover:bg-blue-600 transition font-semibold"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-cricket-blue text-white rounded-lg hover:bg-blue-600 transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={loading}
           >
             <Play size={20} />
             Initialize Demo Match
           </button>
         </div>
 
-        {/* Error Message */}
+        {/* Rate Limit Error Message */}
+        {rateLimitError && (
+          <div className="bg-yellow-900 border border-yellow-700 rounded-lg p-4 mb-6 flex items-center gap-3">
+            <AlertCircle className="text-yellow-500 flex-shrink-0" size={20} />
+            <div>
+              <p className="font-semibold text-yellow-100">Rate Limited</p>
+              <p className="text-yellow-200 text-sm">{rateLimitError}</p>
+            </div>
+          </div>
+        )}
+
+        {/* General Error Message */}
         {error && (
-          <div className="bg-red-900 border border-red-700 rounded-lg p-4 mb-6">
+          <div className="bg-red-900 border border-red-700 rounded-lg p-4 mb-6 flex items-center gap-3">
+            <AlertCircle className="text-red-500 flex-shrink-0" size={20} />
             <p className="text-red-100">{error}</p>
           </div>
         )}
