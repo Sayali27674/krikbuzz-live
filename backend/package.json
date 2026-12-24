@@ -12,12 +12,13 @@
     "db:push": "prisma db push",
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
-    "test": "node tests/scoring.test.js && node tests/simulator.test.js && node tests/websocket.test.js && node tests/predictions.test.js && node tests/chat.test.js",
+    "test": "node tests/scoring.test.js && node tests/simulator.test.js && node tests/websocket.test.js && node tests/predictions.test.js && node tests/chat.test.js && node tests/ai.test.js",
     "test:scoring": "node tests/scoring.test.js",
     "test:simulator": "node tests/simulator.test.js",
     "test:websocket": "node tests/websocket.test.js",
     "test:predictions": "node tests/predictions.test.js",
-    "test:chat": "node tests/chat.test.js"
+    "test:chat": "node tests/chat.test.js",
+    "test:ai": "node tests/ai.test.js"
   },
   "keywords": [],
   "author": "",

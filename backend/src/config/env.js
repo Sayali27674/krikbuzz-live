@@ -17,6 +17,15 @@ const env = {
   CHAT_MAX_MESSAGE_LENGTH: parseInt(process.env.CHAT_MAX_MESSAGE_LENGTH || '500'),
   CHAT_RATE_LIMIT_COUNT: parseInt(process.env.CHAT_RATE_LIMIT_COUNT || '5'),
   CHAT_RATE_LIMIT_WINDOW_MS: parseInt(process.env.CHAT_RATE_LIMIT_WINDOW_MS || '10000'),
+  
+  // AI Configuration (Phase 6)
+  GROQ_COMMENTARY_MODEL: process.env.GROQ_COMMENTARY_MODEL || 'mixtral-8x7b-32768',
+  GROQ_ASK_MATCH_MODEL: process.env.GROQ_ASK_MATCH_MODEL || 'mixtral-8x7b-32768',
+  GROQ_SUMMARY_MODEL: process.env.GROQ_SUMMARY_MODEL || 'mixtral-8x7b-32768',
+  GROQ_TIMEOUT_MS: parseInt(process.env.GROQ_TIMEOUT_MS || '10000'),
+  AI_COMMENTARY_ENABLED: process.env.AI_COMMENTARY_ENABLED !== 'false',
+  AI_COMMENTARY_MAX_RETRIES: parseInt(process.env.AI_COMMENTARY_MAX_RETRIES || '2'),
+  AI_COMMENTARY_RETRY_DELAY_MS: parseInt(process.env.AI_COMMENTARY_RETRY_DELAY_MS || '1000'),
 };
 
 // Validate required environment variables
@@ -34,7 +43,7 @@ if (env.JWT_SECRET.length < 32) {
 
 // Warn if Groq API key is not configured
 if (!env.GROQ_API_KEY) {
-  console.warn('Warning: GROQ_API_KEY not configured - chat moderation will use fallback policy');
+  console.warn('Warning: GROQ_API_KEY not configured - AI commentary and Ask the Match will use fallback responses');
 }
 
 export default env;

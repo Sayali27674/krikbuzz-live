@@ -291,6 +291,27 @@ export class WebSocketServerManager {
   }
 
   /**
+   * Broadcast AI commentary to all subscribers of a match
+   * Called from commentary service after generation and persistence
+   */
+  broadcastAICommentary(matchId, commentary) {
+    const aiCommentaryMessage = {
+      type: 'ai_commentary',
+      matchId,
+      data: {
+        id: commentary.id,
+        ballNumber: commentary.ballNumber,
+        text: commentary.text,
+        createdAt: commentary.createdAt,
+      },
+    };
+
+    const result = connectionManager.broadcastToMatch(matchId, aiCommentaryMessage);
+    console.log(`Broadcasted AI commentary for ball ${commentary.ballNumber} to match ${matchId}: ${result.successCount} clients`);
+    return result;
+  }
+
+  /**
    * Close all connections (for graceful shutdown)
    */
   closeAll() {

@@ -157,6 +157,18 @@ export const scoringService = {
       // Don't fail the delivery if prediction settlement fails
     }
 
+    // Generate AI commentary asynchronously (Phase 6)
+    // This runs in the background without blocking the response
+    try {
+      const { commentaryService } = await import('../ai/commentaryService.js');
+      commentaryService.generateCommentary(matchId, ball.seq).catch(error => {
+        console.error('Background error generating AI commentary:', error.message);
+      });
+    } catch (error) {
+      console.error('Error initiating AI commentary:', error.message);
+      // Don't fail the delivery if AI commentary initiation fails
+    }
+
     return {
       ball,
       inningsState: updatedState,

@@ -370,3 +370,267 @@ The following endpoints will be implemented in Phase 2:
 - `GET /admin/dashboard` – Admin analytics
 
 ---
+
+
+---
+
+## Phase 6: AI Cricket Commentary & Ask the Match
+
+### Ask the Match - Data-Grounded Q&A
+
+**Endpoint**: `POST /api/matches/:id/ask`
+
+**Description**: Answer questions about a live match using verified data only. Never invents information.
+
+**Authentication**: None required (public endpoint)
+
+**Request**:
+```json
+{
+  "question": "Who has scored the most runs in this innings?"
+}
+```
+
+**Response** (Success):
+```json
+{
+  "success": true,
+  "data": {
+    "question": "Who has scored the most runs in this innings?",
+    "answer": "Team A's batter has scored 45 runs so far.",
+    "source": "ai"
+  }
+}
+```
+
+**Response** (Fallback - Groq unavailable):
+```json
+{
+  "success": true,
+  "data": {
+    "question": "How many wickets have fallen?",
+    "answer": "Please refer to the match scorecard for wicket information.",
+    "source": "fallback"
+  }
+}
+```
+
+**Error Responses**:
+- 400: Question missing or invalid length
+- 404: Match not found
+- 429: Rate limited
+- 500: Server error
+
+**Response Sources**:
+- `ai`: Groq LLM response (data-grounded)
+- `fallback`: Pattern-matched default response (no AI)
+- `validation`: Question validation failed
+- `error`: Internal error
+- `rate_limited`: Groq API rate limit exceeded
+- `timeout`: Groq API timeout
+
+---
+
+### Commentary History
+
+**Endpoint**: `GET /api/matches/:id/commentary?limit=30&since=0`
+
+**Description**: Get AI-generated commentary for a match, paginated.
+
+**Query Parameters**:
+- `limit`: Number of records (1-100, default 30)
+- `since`: Return commentary after this ball sequence (default 0)
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "commentary": [
+      {
+        "id": "cuid123...",
+        "ballNumber": 125,
+        "text": "A perfectly timed boundary through the covers!",
+        "createdAt": "2026-12-23T15:30:45.123Z"
+      },
+      {
+        "id": "cuid124...",
+        "ballNumber": 126,
+        "text": "Excellent defensive shot from the batter.",
+        "createdAt": "2026-12-23T15:30:50.456Z"
+      }
+    ],
+    "count": 2,
+    "limit": 30,
+    "since": 0
+  }
+}
+```
+
+**Error Responses**:
+- 404: Match not found
+- 500: Server error
+
+---
+
+### Commentary for Specific Ball
+
+**Endpoint**: `GET /api/matches/:id/commentary/:seq`
+
+**Description**: Get AI commentary for a specific ball (by sequence number).
+
+**Path Parameters**:
+- `id`: Match ID
+- `seq`: Ball sequence number (integer)
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cuid123...",
+    "ballNumber": 25,
+    "text": "What a shot! Perfect timing for a four!",
+    "createdAt": "2026-12-23T15:30:45.123Z"
+  }
+}
+```
+
+**Error Responses**:
+- 400: Invalid ball sequence
+- 404: Commentary not found for this ball
+- 500: Server error
+
+---
+
+### Commentary Status
+
+**Endpoint**: `GET /api/matches/:id/commentary/status`
+
+**Description**: Get the current status of AI commentary generation for a match.
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "totalDeliveries": 120,
+    "completedCommentary": 115,
+    "pendingCommentary": 5,
+    "latestProcessedSeq": 115
+  }
+}
+```
+
+**Interpretation**:
+- `totalDeliveries`: Total balls bowled so far
+- `completedCommentary`: Balls with AI commentary
+- `pendingCommentary`: Balls awaiting AI commentary
+- `latestProcessedSeq`: Latest ball with commentary
+
+**Error Responses**:
+- 404: Match not found
+- 500: Server error
+
+---
+
+### Match Summary
+
+**Endpoint**: `POST /api/matches/:id/summary`
+
+**Description**: Generate an AI summary of a completed match or innings.
+
+**Request** (Match summary):
+```json
+{
+  "type": "match"
+}
+```
+
+**Request** (Innings summary):
+```json
+{
+  "type": "innings",
+  "inningNumber": 1
+}
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "type": "match",
+    "inningNumber": null,
+    "summary": "Team A dominated this match, scoring 165 runs in 20 overs with strong performances from multiple batters. Team B could only manage 142 runs, losing 7 wickets in pursuit of the target. Team A's bowlers were particularly effective, taking 7 wickets and maintaining excellent line and length throughout."
+  }
+}
+```
+
+**Error Responses**:
+- 400: Invalid summary type
+- 404: Match not found
+- 500: Server error
+
+---
+
+## WebSocket Events (Phase 6)
+
+### AI Commentary Event
+
+**Event Type**: `ai_commentary`
+
+**Triggers**: After AI commentary is generated and persisted for a ball.
+
+**Payload**:
+```json
+{
+  "type": "ai_commentary",
+  "matchId": "demo-match-001",
+  "data": {
+    "id": "cuid123...",
+    "ballNumber": 25,
+    "text": "A perfectly timed boundary through the covers!",
+    "createdAt": "2026-12-23T15:30:45.123Z"
+  }
+}
+```
+
+**Timing**: May arrive seconds after the original `ball` event (asynchronous generation).
+
+**Scope**: Broadcast to all WebSocket clients connected to the match.
+
+**Note**: The original `ball` event is always broadcast immediately, regardless of AI commentary availability.
+
+---
+
+## AI Configuration
+
+### Environment Variables
+
+```env
+# AI Model selection (default: mixtral-8x7b-32768)
+GROQ_COMMENTARY_MODEL=mixtral-8x7b-32768
+GROQ_ASK_MATCH_MODEL=mixtral-8x7b-32768
+GROQ_SUMMARY_MODEL=mixtral-8x7b-32768
+
+# Request configuration
+GROQ_TIMEOUT_MS=10000              # Timeout per AI request (default: 10s)
+
+# Commentary generation
+AI_COMMENTARY_ENABLED=true         # Enable/disable AI commentary (default: true)
+AI_COMMENTARY_MAX_RETRIES=2        # Max retry attempts (default: 2)
+AI_COMMENTARY_RETRY_DELAY_MS=1000  # Initial retry delay, exponential backoff (default: 1s)
+
+# API key (shared with chat moderation)
+GROQ_API_KEY=your-groq-api-key
+```
+
+### Default Behavior
+
+- If `GROQ_API_KEY` not set: Fallback responses used
+- If `AI_COMMENTARY_ENABLED=false`: No commentary generation
+- Commentary generation runs asynchronously (non-blocking)
+- Failed commentary doesn't impact match data
+- Retry uses exponential backoff: 1s, 2s, 4s, etc.
+
