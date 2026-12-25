@@ -26,6 +26,11 @@ const env = {
   AI_COMMENTARY_ENABLED: process.env.AI_COMMENTARY_ENABLED !== 'false',
   AI_COMMENTARY_MAX_RETRIES: parseInt(process.env.AI_COMMENTARY_MAX_RETRIES || '2'),
   AI_COMMENTARY_RETRY_DELAY_MS: parseInt(process.env.AI_COMMENTARY_RETRY_DELAY_MS || '1000'),
+  
+  // Push Notifications Configuration (Phase 7)
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+  VAPID_SUBJECT: process.env.VAPID_SUBJECT || 'mailto:support@krikbuzz.local',
 };
 
 // Validate required environment variables
@@ -38,12 +43,21 @@ for (const key of required) {
 
 // Validate JWT_SECRET length
 if (env.JWT_SECRET.length < 32) {
-  console.warn('Warning: JWT_SECRET should be at least 32 characters for production');
+  if (env.NODE_ENV === 'production') {
+    throw new Error('CRITICAL: JWT_SECRET must be at least 32 characters in production');
+  } else {
+    console.warn('Warning: JWT_SECRET should be at least 32 characters for production');
+  }
 }
 
 // Warn if Groq API key is not configured
 if (!env.GROQ_API_KEY) {
   console.warn('Warning: GROQ_API_KEY not configured - AI commentary and Ask the Match will use fallback responses');
+}
+
+// Warn if VAPID keys not configured
+if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
+  console.warn('Warning: VAPID keys not configured - Web Push notifications will not be available');
 }
 
 export default env;

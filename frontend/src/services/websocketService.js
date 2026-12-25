@@ -192,9 +192,12 @@ class WebSocketService {
     }
 
     this.reconnectAttempts++;
-    const delay = Math.min(this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1), this.maxReconnectDelay);
+    const baseDelay = Math.min(this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1), this.maxReconnectDelay);
+    // Add jitter (±10%) to avoid thundering herd when multiple clients reconnect simultaneously
+    const jitter = baseDelay * 0.1 * (Math.random() - 0.5) * 2; // ±10%
+    const delay = Math.max(baseDelay + jitter, 100); // Ensure delay >= 100ms
 
-    console.log(`Scheduling reconnection attempt ${this.reconnectAttempts} in ${delay}ms`);
+    console.log(`Scheduling reconnection attempt ${this.reconnectAttempts} in ${Math.round(delay)}ms`);
     this.setConnectionState('reconnecting');
 
     setTimeout(() => {

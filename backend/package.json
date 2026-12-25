@@ -34,7 +34,8 @@
     "cors": "^2.8.5",
     "express-rate-limit": "^7.0.0",
     "dotenv": "^16.3.1",
-    "ws": "^8.14.2"
+    "ws": "^8.14.2",
+    "web-push": "^3.6.6"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"

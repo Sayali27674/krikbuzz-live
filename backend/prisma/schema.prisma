@@ -19,9 +19,11 @@ model User {
   role      UserRole @default(FAN)
   
   // Relations
-  predictions  Prediction[]
-  chatMessages ChatMessage[]
-  commentary   Commentary[]
+  predictions        Prediction[]
+  chatMessages       ChatMessage[]
+  commentary         Commentary[]
+  pushSubscriptions  PushSubscription[]
+  notificationPrefs  NotificationPreferences?
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -211,6 +213,38 @@ enum EventType {
   MILESTONE
   TIMEOUT
   REVIEW
+}
+
+// Push Subscription model for Web Push notifications (Phase 7)
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String   // Public key
+  auth      String   // Authentication token
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([endpoint])
+}
+
+// Notification Preferences model (Phase 7)
+model NotificationPreferences {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wickets          Boolean  @default(true)
+  matchStart       Boolean  @default(true)
+  matchComplete    Boolean  @default(true)
+  importantEvents  Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 
