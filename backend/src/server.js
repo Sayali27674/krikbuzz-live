@@ -13,7 +13,8 @@ const startServer = async () => {
     console.log('✓ Database connected');
 
     // Create HTTP server
-    const server = app.listen(env.PORT, () => {
+    // Listen on 0.0.0.0 for production hosting (Render, etc.)
+    const server = app.listen(env.PORT, '0.0.0.0', () => {
       // Success message moved after WebSocket init
     });
 

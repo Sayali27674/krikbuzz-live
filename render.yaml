@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: krikbuzz-api
+    runtime: node
+    plan: standard
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        scope: runtime
+      - key: DATABASE_URL
+        scope: runtime
+        sync: false
+      - key: DIRECT_URL
+        scope: runtime
+        sync: false
+      - key: JWT_SECRET
+        scope: runtime
+        sync: false
+      - key: CLIENT_URL
+        scope: runtime
+        sync: false
+      - key: GROQ_API_KEY
+        scope: runtime
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        scope: runtime
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        scope: runtime
+        sync: false
+
+databases:
+  - name: krikbuzz-db
+    databaseName: krikbuzz_live
+    user: krikbuzz_user
+    plan: starter
