@@ -15,7 +15,19 @@ export const predictionController = {
   async submitPrediction(req, res, next) {
     try {
       const { id: matchId } = req.params;
-      const userId = req.user.id;
+      
+      // Verify authentication
+      if (!req.user || !req.user.userId) {
+        return res.status(401).json({
+          success: false,
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Authentication required',
+          },
+        });
+      }
+
+      const userId = req.user.userId;
 
       // Validate input
       const { innings, over, bucket } = predictionValidator.validateSubmitPrediction(req.body);
@@ -57,7 +69,19 @@ export const predictionController = {
   async getUserPrediction(req, res, next) {
     try {
       const { id: matchId } = req.params;
-      const userId = req.user.id;
+      
+      // Verify authentication
+      if (!req.user || !req.user.userId) {
+        return res.status(401).json({
+          success: false,
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Authentication required',
+          },
+        });
+      }
+
+      const userId = req.user.userId;
       const { innings, over } = predictionValidator.validateLeaderboardQuery(req.query);
 
       const prediction = await PredictionService.getUserPrediction(userId, matchId, innings, over);
@@ -78,7 +102,19 @@ export const predictionController = {
   async getPredictionHistory(req, res, next) {
     try {
       const { id: matchId } = req.params;
-      const userId = req.user.id;
+      
+      // Verify authentication
+      if (!req.user || !req.user.userId) {
+        return res.status(401).json({
+          success: false,
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Authentication required',
+          },
+        });
+      }
+
+      const userId = req.user.userId;
 
       const history = await PredictionService.getUserPredictionHistory(userId, matchId);
 

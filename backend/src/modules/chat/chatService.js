@@ -47,11 +47,24 @@ export const chatService = {
     // Step 3: Run moderation
     const moderation = await moderationProvider.checkMessage(validation.data.text);
     if (!moderation.approved) {
+      // Check if this is a provider error or actual moderation rejection
+      if (moderation.category === 'provider_error') {
+        return {
+          success: false,
+          error: {
+            code: 'MODERATION_UNAVAILABLE',
+            message: 'Chat moderation is temporarily unavailable. Please try again.',
+            category: moderation.category,
+          },
+          statusCode: 503,
+        };
+      }
+      
       return {
         success: false,
         error: {
           code: 'MESSAGE_REJECTED',
-          message: 'Your message was blocked because it violates chat guidelines.',
+          message: 'Your message was blocked by moderation.',
           category: moderation.category,
         },
         statusCode: 422,

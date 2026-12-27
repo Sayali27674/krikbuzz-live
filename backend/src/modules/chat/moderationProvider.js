@@ -27,12 +27,24 @@ class ModerationProvider {
       return result;
     } catch (error) {
       console.error('Moderation provider error:', error.message);
-      // On error, do NOT silently approve - return failure
-      return {
-        approved: false,
-        category: 'provider_error',
-        reason: 'Moderation service temporarily unavailable'
-      };
+      
+      // On certain errors (timeout, rate limit, service unavailable), return provider error
+      // This tells the caller the service is unavailable, not that the message is bad
+      if (error.message.includes('timed out') || 
+          error.message.includes('429') || 
+          error.message.includes('500') ||
+          error.message.includes('unavailable')) {
+        return {
+          approved: false,
+          category: 'provider_error',
+          reason: 'Moderation service temporarily unavailable'
+        };
+      }
+      
+      // For other errors (like API request issues), fall back to keyword moderation
+      // Don't block legitimate messages when the provider is misconfigured
+      console.warn('Groq API error, falling back to keyword moderation');
+      return this.fallbackModeration(text);
     }
   }
 
@@ -55,28 +67,23 @@ class ModerationProvider {
           messages: [
             {
               role: 'system',
-              content: `You are a cricket fan chat moderator. Analyze the following message and respond with a JSON object containing:
-- approved: boolean (true if safe, false if violates guidelines)
-- category: string (safe, harassment, hate_speech, threats, spam, or other)
-- reason: string (brief reason if rejected, null if approved)
+              content: `You are a cricket fan chat moderator. Analyze messages strictly. Respond with ONLY a JSON object (no other text):
+{
+  "approved": boolean,
+  "category": "safe|harassment|hate_speech|threats|spam|other",
+  "reason": "string or null"
+}
 
-Guidelines:
-- Allow normal cricket discussions, friendly banter, excitement about cricket
-- Allow sports criticism and respectful disagreement
-- Block hate speech, targeted harassment, threats, violence encouragement
-- Block sexual harassment, abusive insults, discriminatory language
-- Block spam and disruptive repeated messages
-- Be lenient with casual conversation and sports excitement
-
-Respond ONLY with valid JSON, no other text.`
+LENIENT with: cricket discussions, excitement, jokes, friendly banter, sports criticism.
+BLOCK ONLY: targeted harassment, hate speech, threats, severe abuse, spam.`
             },
             {
               role: 'user',
-              content: `Analyze this message: "${text}"`
+              content: text
             }
           ],
-          temperature: 0.3,
-          max_tokens: 100,
+          temperature: 0.1,
+          max_tokens: 50,
         }),
         signal: controller.signal,
       });
@@ -84,7 +91,21 @@ Respond ONLY with valid JSON, no other text.`
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        throw new Error(`Groq API error: ${response.status}`);
+        const errorText = await response.text();
+        console.error(`Groq API HTTP ${response.status}:`, errorText.substring(0, 100));
+        
+        // Categorize the error
+        if (response.status === 400) {
+          throw new Error(`Groq API request invalid: ${response.status}`);
+        } else if (response.status === 404) {
+          throw new Error(`Groq model not found or not accessible: ${response.status}`);
+        } else if (response.status === 429) {
+          throw new Error(`Groq API rate limited: ${response.status}`);
+        } else if (response.status >= 500) {
+          throw new Error(`Groq API unavailable: ${response.status}`);
+        } else {
+          throw new Error(`Groq API error: ${response.status}`);
+        }
       }
 
       const data = await response.json();
@@ -93,9 +114,22 @@ Respond ONLY with valid JSON, no other text.`
         throw new Error('Invalid Groq response format');
       }
 
-      // Parse the JSON response
-      const content = data.choices[0].message.content;
-      const parsed = JSON.parse(content);
+      // Parse the JSON response - it should be a valid JSON object
+      const content = data.choices[0].message.content.trim();
+      
+      // Extract JSON from response (handle cases where model adds extra text)
+      let parsed;
+      try {
+        parsed = JSON.parse(content);
+      } catch (e) {
+        // Try to extract JSON from the response
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsed = JSON.parse(jsonMatch[0]);
+        } else {
+          throw new Error('Could not parse moderation response as JSON');
+        }
+      }
 
       // Validate response format
       if (typeof parsed.approved !== 'boolean' || typeof parsed.category !== 'string') {

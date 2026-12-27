@@ -14,7 +14,19 @@ export const chatController = {
     try {
       const { id: matchId } = req.params;
       const { text } = req.body;
-      const userId = req.user.id; // From authMiddleware
+      
+      // Verify authentication
+      if (!req.user || !req.user.userId) {
+        return res.status(401).json({
+          success: false,
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Authentication required',
+          },
+        });
+      }
+
+      const userId = req.user.userId; // From JWT token (authMiddleware)
 
       const result = await chatService.submitMessage(matchId, userId, text);
 

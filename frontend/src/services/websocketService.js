@@ -218,6 +218,16 @@ class WebSocketService {
   }
 
   /**
+   * Unregister event listener
+   */
+  off(event, callback) {
+    if (!this.listeners[event]) {
+      return;
+    }
+    this.listeners[event] = this.listeners[event].filter((cb) => cb !== callback);
+  }
+
+  /**
    * Emit event
    */
   emit(event, data) {

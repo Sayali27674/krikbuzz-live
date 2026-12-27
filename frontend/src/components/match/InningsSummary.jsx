@@ -41,14 +41,14 @@ export const InningsSummary = ({ innings = [] }) => {
               <div>
                 <p className="text-dark-400 text-xs font-semibold mb-1">OVERS</p>
                 <p className="text-2xl font-bold text-cricket-blue">
-                  {Math.floor(inn.legalBalls / 6)}.{inn.legalBalls % 6}
+                  {typeof inn.overs === 'string' ? inn.overs : `${Math.floor(inn.legalBalls / 6)}.${inn.legalBalls % 6}`}
                 </p>
               </div>
 
               <div>
                 <p className="text-dark-400 text-xs font-semibold mb-1">RR</p>
                 <p className="text-2xl font-bold text-dark-100">
-                  {(inn.legalBalls > 0 ? (inn.totalRuns / (inn.legalBalls / 6)).toFixed(2) : 0)}
+                  {typeof inn.runRate === 'number' && inn.runRate > 0 ? inn.runRate.toFixed(2) : '0.00'}
                 </p>
               </div>
             </div>

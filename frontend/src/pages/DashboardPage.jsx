@@ -1,9 +1,11 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Zap, Users, TrendingUp, Calendar } from 'lucide-react';
 
 export const DashboardPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <div className="bg-dark-900 min-h-screen py-8">
@@ -68,7 +70,10 @@ export const DashboardPage = () => {
             There are no active matches at the moment. Check back soon to make predictions
             and join the community!
           </p>
-          <button className="px-6 py-2 bg-cricket-blue text-white rounded-lg hover:bg-blue-600 transition font-semibold">
+          <button 
+            onClick={() => navigate('/matches')}
+            className="px-6 py-2 bg-cricket-blue text-white rounded-lg hover:bg-blue-600 transition font-semibold"
+          >
             Explore Upcoming Matches
           </button>
         </div>

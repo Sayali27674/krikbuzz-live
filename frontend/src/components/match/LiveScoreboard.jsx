@@ -46,7 +46,9 @@ export const LiveScoreboard = ({ match, currentScore }) => {
                 <span className="text-dark-400">Runs</span>
               </div>
               <div className="flex justify-between items-baseline">
-                <span className="text-2xl font-bold text-cricket-orange">{currentScore.overs}</span>
+                <span className="text-2xl font-bold text-cricket-orange">
+                  {typeof currentScore.overs === 'string' ? currentScore.overs : '0.0'}
+                </span>
                 <span className="text-dark-400">Overs</span>
               </div>
               <div className="flex justify-between items-baseline">
@@ -65,8 +67,10 @@ export const LiveScoreboard = ({ match, currentScore }) => {
                   <TrendingUp size={16} className="text-cricket-green" />
                   <span className="text-dark-300">Run Rate</span>
                 </div>
-                <span className={`text-xl font-bold ${getRateColor(currentScore.runRate)}`}>
-                  {currentScore.runRate.toFixed(2)}
+                <span className={`text-xl font-bold ${getRateColor(currentScore.runRate || 0)}`}>
+                  {typeof currentScore.runRate === 'number' && currentScore.runRate >= 0
+                    ? currentScore.runRate.toFixed(2)
+                    : '0.00'}
                 </span>
               </div>
 

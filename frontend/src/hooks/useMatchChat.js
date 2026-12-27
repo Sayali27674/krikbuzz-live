@@ -61,8 +61,7 @@ export const useMatchChat = (matchId) => {
     websocketService.on('chat_message', handleChatMessage);
 
     return () => {
-      // Unsubscribe from chat messages (note: websocketService doesn't have unsubscribe, 
-      // but listeners are cleared on disconnect)
+      websocketService.off('chat_message', handleChatMessage);
     };
   }, [matchId]);
 

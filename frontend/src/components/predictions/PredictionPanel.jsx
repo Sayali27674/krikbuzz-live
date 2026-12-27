@@ -18,7 +18,17 @@ export const PredictionPanel = ({ matchId, inningsNumber, currentOvers, isLocked
   const [selectedBucket, setSelectedBucket] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [submittedBucket, setSubmittedBucket] = useState(null);
-  const [localError, setLocalError] = useState(null);
+  const [displayError, setDisplayError] = useState(null);
+  const [overLocked, setOverLocked] = useState(false);
+
+  if (!matchId) {
+    return (
+      <div className="bg-dark-800 border border-dark-700 rounded-lg p-6 text-center">
+        <AlertCircle className="text-cricket-red mx-auto mb-2" size={24} />
+        <p className="text-dark-300 text-sm">Invalid match ID</p>
+      </div>
+    );
+  }
 
   const nextOverNumber = Math.floor(currentOvers / 6);
 
@@ -27,32 +37,49 @@ export const PredictionPanel = ({ matchId, inningsNumber, currentOvers, isLocked
     setSelectedBucket(null);
     setSubmitted(false);
     setSubmittedBucket(null);
-    setLocalError(null);
+    setDisplayError(null);
+    setOverLocked(false);
   }, [nextOverNumber]);
+
+  // Update display error based on hook error (409 = over locked)
+  useEffect(() => {
+    if (error) {
+      // Check if error is 409 (Over has already started)
+      if (error.includes('already started') || error.includes('409') || error.includes('locked')) {
+        setOverLocked(true);
+        setDisplayError('This over has already started. Predictions are locked.');
+      } else {
+        setDisplayError(error);
+      }
+    } else {
+      setDisplayError(null);
+      setOverLocked(false);
+    }
+  }, [error]);
 
   const handleSubmit = async () => {
     if (!selectedBucket) {
-      setLocalError('Please select a prediction');
+      setDisplayError('Please select a prediction');
       return;
     }
 
     try {
-      setLocalError(null);
+      setDisplayError(null);
       await submitPrediction(inningsNumber, nextOverNumber, selectedBucket);
       setSubmitted(true);
       setSubmittedBucket(selectedBucket);
     } catch (err) {
-      setLocalError(err.message);
+      // Error is already handled in hook and reflected in `error` state
+      // which will update displayError via useEffect above
       console.error('Error submitting prediction:', err);
     }
   };
 
-  if (isLocked && !submitted) {
+  if ((isLocked || overLocked) && !submitted) {
     return (
       <div className="bg-dark-800 border border-dark-700 rounded-lg p-6 text-center">
         <AlertCircle className="text-cricket-red mx-auto mb-2" size={24} />
-        <p className="text-dark-300 text-sm">Over {nextOverNumber} has started</p>
-        <p className="text-dark-400 text-xs mt-1">Predictions are locked</p>
+        <p className="text-dark-300 text-sm">This over has already started. Predictions are locked.</p>
       </div>
     );
   }
@@ -89,12 +116,12 @@ export const PredictionPanel = ({ matchId, inningsNumber, currentOvers, isLocked
           <button
             key={bucket.id}
             onClick={() => setSelectedBucket(bucket.id)}
-            disabled={loading}
+            disabled={loading || overLocked}
             className={`p-4 rounded-lg border-2 transition-all ${
               selectedBucket === bucket.id
                 ? 'border-cricket-blue bg-cricket-blue bg-opacity-20'
                 : 'border-dark-700 bg-dark-700 hover:border-cricket-blue'
-            } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+            } ${loading || overLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
           >
             <div className="text-center">
               <p className="font-semibold text-dark-100">{bucket.label}</p>
@@ -104,29 +131,20 @@ export const PredictionPanel = ({ matchId, inningsNumber, currentOvers, isLocked
         ))}
       </div>
 
-      {localError && (
+      {displayError && (
         <div className="bg-cricket-red bg-opacity-20 border border-cricket-red rounded p-3 mb-4">
           <p className="text-cricket-red text-sm flex items-center gap-2">
             <AlertCircle size={16} />
-            {localError}
-          </p>
-        </div>
-      )}
-
-      {error && (
-        <div className="bg-cricket-red bg-opacity-20 border border-cricket-red rounded p-3 mb-4">
-          <p className="text-cricket-red text-sm flex items-center gap-2">
-            <AlertCircle size={16} />
-            {error}
+            {displayError}
           </p>
         </div>
       )}
 
       <button
         onClick={handleSubmit}
-        disabled={!selectedBucket || loading}
+        disabled={!selectedBucket || loading || overLocked}
         className={`w-full py-3 rounded-lg font-semibold transition-all ${
-          selectedBucket && !loading
+          selectedBucket && !loading && !overLocked
             ? 'bg-cricket-blue text-dark-900 hover:bg-cricket-blue hover:bg-opacity-90 cursor-pointer'
             : 'bg-dark-700 text-dark-400 cursor-not-allowed opacity-50'
         }`}

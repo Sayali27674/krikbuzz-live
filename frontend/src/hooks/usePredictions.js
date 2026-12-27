@@ -24,9 +24,9 @@ export const usePredictions = (matchId) => {
         }));
         return result;
       } catch (err) {
-        const message = err.response?.data?.message || 'Failed to submit prediction';
+        const message = err.response?.data?.error?.message || err.response?.data?.message || 'Failed to submit prediction';
         setError(message);
-        throw error;
+        throw err;  // Throw the error object, not setError result
       } finally {
         setLoading(false);
       }
@@ -72,9 +72,9 @@ export const usePredictions = (matchId) => {
         setLeaderboard(result);
         return result;
       } catch (err) {
-        const message = err.response?.data?.message || 'Failed to load leaderboard';
+        const message = err.response?.data?.error?.message || err.response?.data?.message || 'Failed to load leaderboard';
         setError(message);
-        return null;
+        return null;  // Return null instead of throwing
       } finally {
         setLoading(false);
       }

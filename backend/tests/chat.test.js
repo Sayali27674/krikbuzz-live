@@ -33,6 +33,18 @@ async function runTests() {
   const testUserId = 'chat-test-user-' + Date.now();
 
   try {
+    // Clean up any existing service test users from previous test runs
+    await prisma.user.deleteMany({
+      where: {
+        OR: [
+          { id: 'service-user-001' },
+          { id: 'service-user-002' },
+          { id: 'service-user-003' },
+          { id: 'rl-test-user' },
+        ]
+      }
+    });
+    
     // Test 1: Message Validation
     console.log('=== Message Validation Tests ===');
     let result = validateChatMessage({ text: 'Hello world' });

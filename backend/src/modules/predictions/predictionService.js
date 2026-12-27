@@ -48,13 +48,21 @@ export class PredictionService {
       throw new Error('Invalid over number');
     }
 
-    // Check if prediction window is still open
-    // Window is open if the target over hasn't started yet (i.e., current legal balls < overNumber * 6)
     const innings = match.innings[0];
-    const ballsPerOver = 6;
-    const lowestBallForTargetOver = overNumber * ballsPerOver;
 
-    if (innings.legalBalls >= lowestBallForTargetOver) {
+    // Check if prediction window is still open
+    // A prediction for an over can only be submitted BEFORE its first delivery has been recorded
+    // The first delivery of over N occurs when overNumber * 6 <= seq < (overNumber + 1) * 6
+    // So we check if any ball exists with overNumber = overNumber
+    const firstDeliveryOfTargetOver = await prisma.ball.findFirst({
+      where: {
+        inningsId: innings.id,
+        overNumber: overNumber,
+      },
+      select: { seq: true },
+    });
+
+    if (firstDeliveryOfTargetOver) {
       throw new Error('Over has already started, predictions locked');
     }
 

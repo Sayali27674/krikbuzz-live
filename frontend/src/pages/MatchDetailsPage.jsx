@@ -152,9 +152,8 @@ export const MatchDetailsPage = () => {
 
   const currentScore = match?.currentScore;
   const isLive = connectionState === 'connected' && match?.status === 'LIVE';
-  const legalBalls = match?.innings[match.currentInnings - 1]?.overs ? 
-    Math.floor(parseFloat(match.innings[match.currentInnings - 1].overs) * 10) + 
-    Math.round((parseFloat(match.innings[match.currentInnings - 1].overs) % 1) * 10) : 0;
+  const currentInnings = match?.innings?.[match?.currentInnings - 1];
+  const legalBalls = currentInnings?.legalBalls || 0;
 
   return (
     <div className="bg-dark-900 min-h-screen py-8">
